@@ -1,11 +1,9 @@
 """Tool-using planning loop for one case (Gemini function calling). Returns (plan, trace)."""
 import json
-
+from typing import cast
 from google.genai import types
-
-from . import config, llm, tools, verify
 from .prompts import SUBMIT_TOOL, SYSTEM
-
+from . import config, dbcheck, llm, tools, verify
 
 def _text(t):
     return types.Part.from_text(text=t)
@@ -33,10 +31,11 @@ def plan_case(case_id):
             continue
         parts, images, done = [], [], False
         for c in calls:
+            name = c.name or ""
             args = json.loads(json.dumps(dict(c.args or {}), default=list))
-            if c.name == "submit_plan":
+            if name == "submit_plan":
                 attempts += 1
-                errs = verify.verify(args, req, seen)
+                errs = verify.verify(args, req, seen) + dbcheck.check(args, req)
                 trace["verification"].append({"attempt": attempts, "errors": errs})
                 if not errs:
                     plan, done, out = args, True, {"result": "accepted"}
@@ -44,23 +43,23 @@ def plan_case(case_id):
                     plan, done, out = None, True, {"error": "rejected; giving up"}
                 else:
                     out = {"error": "Fix these and resubmit: " + "; ".join(errs)}
-                parts.append(types.Part.from_function_response(name=c.name, response=out))
+                parts.append(types.Part.from_function_response(name=name, response=out))
                 continue
             try:
-                content, text = tools.dispatch(c.name, args)
+                content, text = tools.dispatch(name, args)
             except Exception as e:
                 content, text = f"tool error: {e}", ""
             seen += "\n" + text
-            trace["steps"].append({"tool": c.name, "args": args, "result_preview": str(text)[:600]})
+            trace["steps"].append({"tool": name, "args": args, "result_preview": str(text)[:600]})
             if isinstance(content, list):  # media blocks
                 note = []
                 for b in content:
                     if b["type"] == "text":
                         note.append(b["text"])
                     else:
-                        images.append(types.Part.from_bytes(data=b["data"], mime_type=b["mime"]))
+                        images.append(types.Part.from_bytes(data=cast(bytes, b["data"]), mime_type=str(b["mime"])))
                 content = " ".join(note) or "image(s) attached next"
-            parts.append(types.Part.from_function_response(name=c.name, response={"result": content}))
+            parts.append(types.Part.from_function_response(name=name, response={"result": content}))
         contents.append(types.Content(role="user", parts=parts + images))
         if done:
             break

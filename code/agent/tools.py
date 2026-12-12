@@ -45,11 +45,11 @@ def get_schema():
         for (t,) in con.execute("select name from sqlite_master where type='table'"):
             cols = [r[1] for r in con.execute(f'pragma table_info("{t}")')]
             n = con.execute(f'select count(*) from "{t}"').fetchone()[0]
-            sample = [dict(zip(cols, r)) for r in con.execute(f'select * from "{t}" limit 2')]
+            sample = [{k: (v[:100] if isinstance(v, str) else v) for k, v in zip(cols, r)}
+            for r in con.execute(f'select * from "{t}" limit 1')]
             tabs[t] = {"columns": cols, "rows": n, "sample": sample}
         out[p.stem] = tabs
-    return json.dumps(out, default=str)[:20000]
-
+    return json.dumps(out, default=str)[:30000]
 
 def get_request(case_id):
     r = load_request(case_id)

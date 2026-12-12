@@ -10,7 +10,7 @@ import re
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-
+from agent import config, dbcheck, llm, tools, verify  # noqa: E402
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from agent import config, llm, tools, verify  # noqa: E402
 
@@ -50,7 +50,10 @@ def judge(case_id, req, trace):
     payload = json.dumps({"request": req, "steps": steps, "plan": trace.get("plan")})[:60000]
     try:
         txt = llm.generate_text(JUDGE_SYS, payload, model=config.JUDGE_MODEL, max_tokens=900, tag=f"judge:{case_id}")
-        return json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
+        m = re.search(r"\{.*\}", txt, re.S)
+        if not m:
+            return {"verdict": "partial", "reason": "judge returned no JSON", "issues": []}
+        return json.loads(m.group(0))
     except Exception as e:
         return {"verdict": "partial", "reason": f"judge unavailable: {e}", "issues": []}
 
@@ -77,7 +80,7 @@ def eval_case(args):
     trace = json.loads(tp.read_text())
     req = tools.load_request(cid) or {}
     plan = trace.get("plan", {})
-    det = verify.verify(plan, req, trace.get("seen_text", "")) + sql_checks(trace, req)
+    det = verify.verify(plan, req, trace.get("seen_text", "")) + dbcheck.check(plan, req) + sql_checks(trace, req)
     if not trace.get("verified", False):
         det.append("agent fell back to safe empty plan")
     j = judge(cid, req, trace)

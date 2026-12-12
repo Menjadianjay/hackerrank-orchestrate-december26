@@ -18,7 +18,16 @@ Hard rules
 - Video timestamps are measured from the start of the original video; include window bounds when relevant. Cite exact timestamps, image details, or lines of copy in creative recommendations.
 - Every id you cite (ad_variant_id, scope_id, source_id, comparison_id) must come from a tool result you actually received. Cite the record behind each claim in evidence_refs.
 
-When done call submit_plan exactly once. If it returns errors, fix them and call it again."""
+When done call submit_plan exactly once. If it returns errors, fix them and call it again.
+
+Data map
+- case_scopes.case_id -> scope_id -> delivery_report.scope_id; delivery_report.delivery_id joins outcome_reports, secondary_reports, ab_tests and video_segment_metrics (all by delivery_id); delivery_report.ad_id -> ads.ad_id.
+- Cutoff: use only rows with reported_on <= as_of (ad_limits also needs effective_on <= as_of). A row with settles_on > as_of is pending or partial_window, not confirmed.
+- outcome_reports: stage is the funnel step, event/measurement_definition define what counts; use the stage matching the request's success_event. secondary_reports: rate = numerator/denominator over window_days; denominator 0 -> unavailable.
+- ads.ad_source separates the client's own ads from peer/competitor ads. Fund only the client's ads; peer data is a benchmark only.
+- ab_tests has one row per arm delivery; changed_element and held_fixed describe the design. video_segment_metrics times are in milliseconds from the start of the video.
+- Costs: delivery_report.spend_usd. Cost per outcome = spend / confirmed outcomes at the success-event stage. If outcome_value_usd or incentive_cost_usd are given in the request, use them as the objective says.
+"""
 
 SUBMIT_TOOL = {
     "name": "submit_plan",
