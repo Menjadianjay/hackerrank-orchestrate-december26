@@ -1,6 +1,5 @@
 """Deterministic verification of a plan against the output contract (output_json.md) and request.
 It never makes decisions; it only rejects plans that break hard rules, so the model can repair them."""
-import re
 
 STATUSES = {"confirmed", "pending", "unavailable", "partial_window", "projected"}
 OPS = {"<=", "<", ">=", ">", "=="}
@@ -54,32 +53,29 @@ def verify(plan, req, seen_text):
         errs.append(f"allocations ({total}) + unallocated ({un}) != request budget ({budget})")
 
     funded = {(a["ad_variant_id"], a["scope"]["scope_id"]) for a in plan["allocations"]
-              if isinstance(a.get("scope"), dict) and a.get("allocation_usd", 0) > 0}
+              if isinstance(a.get("scope"), dict) and isinstance(a.get("allocation_usd"), (int, float))
+              and a.get("allocation_usd", 0) > 0 and a.get("ad_variant_id") and "scope_id" in a["scope"]}
     judged = set()
     for m in plan["decision_metrics"]:
         sec, pri = m.get("secondary") or {}, m.get("primary") or {}
         key = (m.get("ad_variant_id"), (m.get("scope") or {}).get("scope_id"))
+        judged.add(key)
         for blk, nm in ((pri, "primary"), (sec, "secondary")):
+            if blk.get("status") not in STATUSES:
+                errs.append(f"{nm} status invalid for {key}: {blk.get('status')} (use confirmed, pending, partial_window, unavailable or projected)")
             if "value" not in blk:
                 errs.append(f"{nm}.value missing for {key}; use null when pending or unavailable")
             if blk.get("unit") == "pct":
-                for blk, nm in ((pri, "primary"), (sec, "secondary")):
-                    st, val = blk.get("status"), blk.get("value")
-                if st in ("pending", "unavailable") and val is not None:
-                    errs.append(f"{nm} is {st} for {key}: value must be null")
-                if st == "partial_window" and val is None:
-                    errs.append(f"{nm} is partial_window with no value for {key}: use pending with value null if nothing is reported yet")
-        judged.add(key)
-        for blk, nm in ((pri, "priTmary"), (sec, "secondary")):
-            if blk.get("status") not in STATUSES:
-                errs.append(f"{nm} status invalid for {key}: {blk.get('status')}")
-            if blk.get("status") in ("unavailable",) and blk.get("value") not in (None,):
-                errs.append(f"{nm} unavailable must have value null for {key}")
+                errs.append(f"{nm}.unit must be 'percent', not 'pct', for {key}")
+            st, val = blk.get("status"), blk.get("value")
+            if st in ("pending", "unavailable") and val is not None:
+                errs.append(f"{nm} is {st} for {key}: value must be null")
+            if st == "partial_window" and val is None:
+                errs.append(f"{nm} is partial_window with no value for {key}: use pending with value null if nothing is reported yet")
         if sec.get("operator") not in OPS:
             errs.append(f"secondary.operator invalid for {key}")
         if "meets_limit" not in sec or sec["meets_limit"] not in (True, False, None):
             errs.append(f"secondary.meets_limit must be true/false/null for {key}")
-        # consistency: recompute pass/fail when numbers are present
         v, lim, op = sec.get("value"), sec.get("limit"), sec.get("operator")
         if isinstance(v, (int, float)) and isinstance(lim, (int, float)) and op in OPS and sec.get("meets_limit") is not None:
             ok = {"<=": v <= lim, "<": v < lim, ">=": v >= lim, ">": v > lim, "==": v == lim}[op]
@@ -88,7 +84,9 @@ def verify(plan, req, seen_text):
         if key in funded and sec.get("meets_limit") is False:
             errs.append(f"funded placement {key} fails the secondary limit")
     for k in funded - judged:
-        errs.append('funded placement %s in %s has no decision_metrics entry: add an object with "ad_variant_id": "%s", "scope": {"scope_id": "%s"}, "primary": {...}, "secondary": {...}' % (k[0], k[1], k[0], k[1]))
+        errs.append('funded placement %s in %s has no decision_metrics entry: add an object with "ad_variant_id": "%s", '
+                    '"scope": {"scope_id": "%s"}, "primary": {...}, "secondary": {...}' % (k[0], k[1], k[0], k[1]))
+
     for c in plan["comparisons"]:
         if c.get("status") not in ("analyzed", "proposed"):
             errs.append("comparison status must be analyzed or proposed")
@@ -100,13 +98,15 @@ def verify(plan, req, seen_text):
             errs.append("analyzed comparison needs the recorded comparison_id")
         if c.get("status") == "analyzed" and str(c.get("comparison_id")) not in seen_text:
             errs.append(f"comparison {c.get('comparison_id')} never retrieved")
-        if c.get("status") == "proposed" and (c.get("comparison_id") is not None or not c.get("decision_rule")):
-            errs.append("proposed comparison needs comparison_id null and a decision_rule")
         if c.get("status") == "analyzed" and len(str(c.get("finding", "")).strip()) < 40:
             errs.append("analyzed comparison needs a finding covering both arms' primary and secondary results")
+        if c.get("status") == "proposed" and c.get("comparison_id") is not None:
+            errs.append("proposed comparison must have comparison_id null (it is a future test, not a recorded one)")
+        if c.get("status") == "proposed" and not str(c.get("decision_rule") or "").strip():
+            errs.append("proposed comparison needs a decision_rule: one sentence naming the primary and secondary metric")
     for r in plan["creative_recommendations"]:
         for k in ("element", "proposed_change", "reference", "reason", "source_id"):
-            if not r.get(k) and not (k == "ad_variant_id"):
+            if not r.get(k):
                 errs.append(f"creative recommendation missing {k}: {str(r)[:80]}")
         if r.get("source_id") and str(r["source_id"]) not in seen_text:
             errs.append(f"creative source_id {r['source_id']} was never retrieved")

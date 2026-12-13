@@ -77,6 +77,7 @@ def check(plan, req):
             if rec and bad:
                 errs.append(f"comparison {c['comparison_id']}: arms must be the recorded arm ids {sorted(rec)}, got {bad}")
     errs += _coverage_errors(plan, req, scopes, per_scope, as_of)
+    errs += _rank_errors(plan, req, scopes, as_of)
     return errs
 
 
@@ -139,4 +140,40 @@ def _coverage_errors(plan, req, scopes, per_scope, as_of):
         if head > 1:
             errs.append(f"{ad} in {sid} passes both metrics and can take ${head:.0f} more under its caps, yet "
                         f"${un:.0f} is unallocated: fund it up to its cap, or put the blocking reason in the rationale")
+    return errs
+
+
+def _rank_errors(plan, req, scopes, as_of):
+    """Within a scope, money should go to the better passing ad first (by the model's own reported values)."""
+    obj = str(req.get("objective") or "").lower()
+    if not obj:
+        return []
+    lower_better = not ("max" in obj and "cost" not in obj)
+    alloc, rows = {}, {}
+    for a in plan.get("allocations", []):
+        k = (a.get("ad_variant_id"), (a.get("scope") or {}).get("scope_id"))
+        alloc[k] = alloc.get(k, 0) + (_num(a.get("allocation_usd")) or 0)
+    for m in plan.get("decision_metrics", []):
+        pri, sec = m.get("primary") or {}, m.get("secondary") or {}
+        k = (m.get("ad_variant_id"), (m.get("scope") or {}).get("scope_id"))
+        v = _num(pri.get("value"))
+        if k[1] in scopes and pri.get("status") == "confirmed" and sec.get("meets_limit") is True and v is not None:
+            rows[k] = v
+    errs = []
+    for (ad_w, sid), v_w in rows.items():
+        if alloc.get((ad_w, sid), 0) <= 0:
+            continue
+        for (ad_b, sid_b), v_b in rows.items():
+            if sid_b != sid or ad_b == ad_w or v_b == v_w:
+                continue
+            if (v_b < v_w) if lower_better else (v_b > v_w):
+                lim = _rows("ad_limits", "select max_spend_usd from ad_limits where scope_id=? and ad_id=? "
+                            "and (effective_on is null or substr(effective_on,1,10)<=?) "
+                            "and (reported_on is null or substr(reported_on,1,10)<=?) "
+                            "order by effective_on desc limit 1", (sid, ad_b, as_of, as_of))
+                cap = _num(lim[0][0]) if lim else None
+                room = (cap - alloc.get((ad_b, sid), 0)) if cap is not None else 1e9
+                if room > 1:
+                    errs.append(f"in {sid}, {ad_b} ranks better than {ad_w} on the primary metric and has room under its "
+                                f"caps, but {ad_w} gets money: fund {ad_b} first (up to its cap), then {ad_w}")
     return errs

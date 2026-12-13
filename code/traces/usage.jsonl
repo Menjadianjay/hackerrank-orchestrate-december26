@@ -129,3 +129,10 @@
 {"tag": "case_01", "model": "openai/gpt-oss-120b", "input_tokens": 3732, "output_tokens": 1652, "cache_read": 0, "cache_write": 0}
 {"tag": "case_01", "model": "openai/gpt-oss-120b", "input_tokens": 3732, "output_tokens": 1884, "cache_read": 0, "cache_write": 0}
 {"tag": "case_02", "model": "openai/gpt-oss-120b", "input_tokens": 5343, "output_tokens": 1902, "cache_read": 0, "cache_write": 0}
+{"tag": "case_02", "model": "openai/gpt-oss-120b", "input_tokens": 5515, "output_tokens": 1497, "cache_read": 0, "cache_write": 0}
+{"tag": "case_01", "model": "openai/gpt-oss-120b", "input_tokens": 3812, "output_tokens": 1986, "cache_read": 0, "cache_write": 0}
+{"tag": "case_03", "model": "openai/gpt-oss-120b", "input_tokens": 5419, "output_tokens": 1696, "cache_read": 0, "cache_write": 0}
+{"tag": "case_02", "model": "openai/gpt-oss-120b", "input_tokens": 6019, "output_tokens": 1310, "cache_read": 0, "cache_write": 0}
+{"tag": "case_03", "model": "openai/gpt-oss-120b", "input_tokens": 6030, "output_tokens": 975, "cache_read": 0, "cache_write": 0}
+{"tag": "case_03", "model": "openai/gpt-oss-120b", "input_tokens": 6140, "output_tokens": 701, "cache_read": 0, "cache_write": 0}
+{"tag": "case_01", "model": "openai/gpt-oss-120b", "input_tokens": 4206, "output_tokens": 1686, "cache_read": 0, "cache_write": 0}
