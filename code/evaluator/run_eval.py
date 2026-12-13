@@ -10,7 +10,7 @@ import re
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-
+from agent import config, dbcheck, llm, tools, verify  # noqa: E402
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from agent import config, llm, tools, verify  # noqa: E402
 
@@ -30,7 +30,7 @@ def sql_checks(trace, req):
     issues = []
     queried = {s["args"].get("db", "") for s in trace.get("steps", []) if s["tool"] == "query_db"}
     tools_used = {s["tool"] for s in trace.get("steps", [])}
-    if "get_brief" not in tools_used:
+    if not tools_used & {"get_brief", "get_case_bundle"}:
         issues.append("brief never retrieved")
     as_of = next((v for k, v in req.items() if "as_of" in k.lower()), None)
     for s in trace.get("steps", []):
@@ -40,7 +40,7 @@ def sql_checks(trace, req):
         if as_of and as_of not in sql and not re.search(r"(?i)as_of|<=|<", sql):
             issues.append(f"report query on {s['args']['db']} has no visible as_of bound")
             break
-    if not queried & {"case_scopes"}:
+    if "get_case_bundle" not in tools_used and not queried & {"case_scopes"}:
         issues.append("case_scopes (eligibility/caps) never queried")
     return issues
 
@@ -50,7 +50,10 @@ def judge(case_id, req, trace):
     payload = json.dumps({"request": req, "steps": steps, "plan": trace.get("plan")})[:60000]
     try:
         txt = llm.generate_text(JUDGE_SYS, payload, model=config.JUDGE_MODEL, max_tokens=900, tag=f"judge:{case_id}")
-        return json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
+        m = re.search(r"\{.*\}", txt, re.S)
+        if not m:
+            return {"verdict": "partial", "reason": "judge returned no JSON", "issues": []}
+        return json.loads(m.group(0))
     except Exception as e:
         return {"verdict": "partial", "reason": f"judge unavailable: {e}", "issues": []}
 
@@ -77,13 +80,13 @@ def eval_case(args):
     trace = json.loads(tp.read_text())
     req = tools.load_request(cid) or {}
     plan = trace.get("plan", {})
-    det = verify.verify(plan, req, trace.get("seen_text", "")) + sql_checks(trace, req)
+    det = verify.verify(plan, req, trace.get("seen_text", "")) + dbcheck.check(plan, req) + sql_checks(trace, req)
     if not trace.get("verified", False):
         det.append("agent fell back to safe empty plan")
     j = judge(cid, req, trace)
     issues = det + j.get("issues", [])
     verdict = j.get("verdict", "partial")
-    if any("budget" in i or "secondary limit" in i or "never retrieved" in i for i in det):
+    if any("budget" in i or "secondary limit" in i or "never retrieved" in i or "exceeds" in i or "after as_of" in i or "not eligible" in i or "does not belong" in i for i in det):       
         verdict = "fail"
     elif det and verdict == "pass":
         verdict = "partial"

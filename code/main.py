@@ -9,7 +9,8 @@ import csv
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-
+import threading
+QUOTA_DEAD = threading.Event()
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from agent import config, planner, writer  # noqa: E402
 
@@ -24,16 +25,21 @@ def run_one(cid):
     tp = config.TRACE_DIR / "cases" / f"{cid}.json"
     if tp.exists():  # resume: reuse finished case traces (delete to force a rerun)
         return cid, json.loads(tp.read_text())["plan"]
+    from agent import tools, verify
+    if QUOTA_DEAD.is_set():  # daily quota gone: don't waste calls on the remaining cases
+        return cid, verify.safe_fallback(tools.load_request(cid) or {})
     try:
         plan, trace = planner.plan_case(cid)
     except Exception as e:
-        from agent import tools, verify
-        plan, trace = verify.safe_fallback(tools.load_request(cid) or {}), {"case_id": cid, "error": str(e), "verified": False}
-        trace["plan"] = plan
+        if "PerDay" in str(e):
+            QUOTA_DEAD.set()
+            print(f"[{cid}] DAILY QUOTA EXHAUSTED: stopping the run. Rerun after reset or enable billing.", file=sys.stderr)
+        else:
+            print(f"[{cid}] ERROR: {str(e)[:300]}", file=sys.stderr)
+        return cid, verify.safe_fallback(tools.load_request(cid) or {})
     tp.parent.mkdir(parents=True, exist_ok=True)
     tp.write_text(json.dumps(trace, indent=1))
     return cid, plan
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -47,11 +53,14 @@ def main():
     cases = read_cases(a.sample)[: a.limit]
     with ThreadPoolExecutor(config.WORKERS) as ex:
         results = dict(ex.map(run_one, cases))
+    failed = [c for c in cases if not (config.TRACE_DIR / "cases" / f"{c}.json").exists()]
+    if failed:
+        print(f"WARNING: {len(failed)}/{len(cases)} cases failed and were NOT saved: {failed[:10]}", file=sys.stderr)
+        print("Rerun to retry them. Do not submit this file.", file=sys.stderr)
     rows = [writer.row_from_plan(c, results[c]) for c in cases]
     out = config.ROOT / ("output_sample.csv" if a.sample else "output.csv")
     writer.write_csv(out, rows)
     print(f"wrote {len(rows)} rows -> {out}")
-
 
 if __name__ == "__main__":
     main()
