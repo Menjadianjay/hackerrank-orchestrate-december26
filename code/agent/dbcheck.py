@@ -67,4 +67,11 @@ def check(plan, req):
             for (rep,) in _rows(db, f"select reported_on from {db} where {col}=?", (sid,)):
                 if rep and str(rep)[:10] > as_of:
                     errs.append(f"{sid} was reported on {rep}, after as_of {as_of}")
+    for c in plan.get("comparisons", []):
+        if c.get("status") == "analyzed" and c.get("comparison_id"):
+            rec = {r[0] for r in _rows("ab_tests", "select distinct arm_id from ab_tests where comparison_id=?",
+                                       (c["comparison_id"],))}
+            bad = [a for a in c.get("arms", []) if a not in rec]
+            if rec and bad:
+                errs.append(f"comparison {c['comparison_id']}: arms must be the recorded arm ids {sorted(rec)}, got {bad}")
     return errs

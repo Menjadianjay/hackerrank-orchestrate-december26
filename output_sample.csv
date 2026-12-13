@@ -1,2 +1,4 @@
 case_id,allocations_json,unallocated_budget_usd,decision_metrics_json,creative_recommendations_json,comparisons_json,evidence_refs_json,rationale
 case_01,[],180,[],[],[],[],"No plan could be verified against the evidence and limits, so no spend is allocated."
+case_02,[],171,[],[],[],[],"No plan could be verified against the evidence and limits, so no spend is allocated."
+case_03,[],185,[],[],[],[],"No plan could be verified against the evidence and limits, so no spend is allocated."

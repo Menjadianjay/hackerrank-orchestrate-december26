@@ -30,7 +30,7 @@ def sql_checks(trace, req):
     issues = []
     queried = {s["args"].get("db", "") for s in trace.get("steps", []) if s["tool"] == "query_db"}
     tools_used = {s["tool"] for s in trace.get("steps", [])}
-    if "get_brief" not in tools_used:
+    if not tools_used & {"get_brief", "get_case_bundle"}:
         issues.append("brief never retrieved")
     as_of = next((v for k, v in req.items() if "as_of" in k.lower()), None)
     for s in trace.get("steps", []):
@@ -40,7 +40,7 @@ def sql_checks(trace, req):
         if as_of and as_of not in sql and not re.search(r"(?i)as_of|<=|<", sql):
             issues.append(f"report query on {s['args']['db']} has no visible as_of bound")
             break
-    if not queried & {"case_scopes"}:
+    if "get_case_bundle" not in tools_used and not queried & {"case_scopes"}:
         issues.append("case_scopes (eligibility/caps) never queried")
     return issues
 
@@ -86,7 +86,7 @@ def eval_case(args):
     j = judge(cid, req, trace)
     issues = det + j.get("issues", [])
     verdict = j.get("verdict", "partial")
-    if any("budget" in i or "secondary limit" in i or "never retrieved" in i for i in det):
+    if any("budget" in i or "secondary limit" in i or "never retrieved" in i or "exceeds" in i or "after as_of" in i or "not eligible" in i or "does not belong" in i for i in det):       
         verdict = "fail"
     elif det and verdict == "pass":
         verdict = "partial"

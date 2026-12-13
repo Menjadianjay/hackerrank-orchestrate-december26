@@ -10,7 +10,7 @@ USAGE_LOG = TRACE_DIR / "usage.jsonl"
 AGENT_MODEL = os.environ.get("AGENT_MODEL", "gemini-3.8-flash")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "gemini-3.5-flash-lite")
 MAX_TURNS = int(os.environ.get("MAX_TURNS", "24"))
-MAX_SUBMIT_ATTEMPTS = 3
+MAX_SUBMIT_ATTEMPTS = 5
 WORKERS = int(os.environ.get("WORKERS", "3"))
 
 # USD per 1M tokens (input, output). FILL THESE IN from the official pricing page

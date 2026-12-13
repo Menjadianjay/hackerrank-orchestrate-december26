@@ -59,8 +59,18 @@ def verify(plan, req, seen_text):
     for m in plan["decision_metrics"]:
         sec, pri = m.get("secondary") or {}, m.get("primary") or {}
         key = (m.get("ad_variant_id"), (m.get("scope") or {}).get("scope_id"))
-        judged.add(key)
         for blk, nm in ((pri, "primary"), (sec, "secondary")):
+            if "value" not in blk:
+                errs.append(f"{nm}.value missing for {key}; use null when pending or unavailable")
+            if blk.get("unit") == "pct":
+                for blk, nm in ((pri, "primary"), (sec, "secondary")):
+                    st, val = blk.get("status"), blk.get("value")
+                if st in ("pending", "unavailable") and val is not None:
+                    errs.append(f"{nm} is {st} for {key}: value must be null")
+                if st == "partial_window" and val is None:
+                    errs.append(f"{nm} is partial_window with no value for {key}: use pending with value null if nothing is reported yet")
+        judged.add(key)
+        for blk, nm in ((pri, "priTmary"), (sec, "secondary")):
             if blk.get("status") not in STATUSES:
                 errs.append(f"{nm} status invalid for {key}: {blk.get('status')}")
             if blk.get("status") in ("unavailable",) and blk.get("value") not in (None,):
@@ -84,14 +94,23 @@ def verify(plan, req, seen_text):
         if c.get("status") not in ("analyzed", "proposed"):
             errs.append("comparison status must be analyzed or proposed")
         for lst in ("arms", "varied", "held_fixed"):
-            if not isinstance(c.get(lst), list):
-                errs.append(f"comparison.{lst} must be a list of strings")
+            v = c.get(lst)
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                errs.append(f"comparison.{lst} must be a list of strings (got {str(v)[:80]}; comparison status={c.get('status')})")
         if c.get("status") == "analyzed" and not c.get("comparison_id"):
             errs.append("analyzed comparison needs the recorded comparison_id")
         if c.get("status") == "analyzed" and str(c.get("comparison_id")) not in seen_text:
             errs.append(f"comparison {c.get('comparison_id')} never retrieved")
         if c.get("status") == "proposed" and (c.get("comparison_id") is not None or not c.get("decision_rule")):
             errs.append("proposed comparison needs comparison_id null and a decision_rule")
+        if c.get("status") == "analyzed" and len(str(c.get("finding", "")).strip()) < 40:
+            errs.append("analyzed comparison needs a finding covering both arms' primary and secondary results")
+    for r in plan["creative_recommendations"]:
+        for k in ("element", "proposed_change", "reference", "reason", "source_id"):
+            if not r.get(k) and not (k == "ad_variant_id"):
+                errs.append(f"creative recommendation missing {k}: {str(r)[:80]}")
+        if r.get("source_id") and str(r["source_id"]) not in seen_text:
+            errs.append(f"creative source_id {r['source_id']} was never retrieved")
     for r in plan["evidence_refs"]:
         if not r.get("source_id") or not r.get("detail"):
             errs.append(f"evidence ref needs source_id and detail: {r}")

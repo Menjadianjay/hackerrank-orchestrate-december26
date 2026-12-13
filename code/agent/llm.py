@@ -24,7 +24,7 @@ def client():
 def declarations(tool_defs):
     return [types.Tool(function_declarations=[
         types.FunctionDeclaration(name=t["name"], description=t["description"],
-                                  parameters_json_schema=t["input_schema"]) for t in tool_defs])]
+        parameters_json_schema=t["input_schema"]) for t in tool_defs])]
 
 
 def _log(model, tag, resp):
@@ -52,7 +52,7 @@ def generate(contents, system, tool_defs=None, model=None, max_tokens=8192, tag=
             return resp
         except errors.APIError as e:
             last = e
-            if getattr(e, "code", 0) in (400, 401, 403, 404):  # non-retryable
+            if getattr(e, "code", 0) in (400, 401, 403, 404) or "PerDay" in str(e):  # non-retryable
                 raise
             time.sleep(min(2 ** attempt * 2, 60))
     raise RuntimeError(f"Gemini call failed after retries: {last}")

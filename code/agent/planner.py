@@ -33,6 +33,14 @@ def plan_case(case_id):
         for c in calls:
             name = c.name or ""
             args = json.loads(json.dumps(dict(c.args or {}), default=list))
+            for m in args.get("decision_metrics") or []:
+                if not isinstance(m, dict):
+                    continue
+                for blk in ("primary", "secondary"):
+                    if isinstance(m.get(blk), dict):
+                        m[blk].setdefault("value", None)
+                        if isinstance(m[blk]["value"], float):
+                            m[blk]["value"] = round(m[blk]["value"], 2)
             if name == "submit_plan":
                 attempts += 1
                 errs = verify.verify(args, req, seen) + dbcheck.check(args, req)
