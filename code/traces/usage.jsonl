@@ -21,3 +21,5 @@
 {"tag": "case_01", "model": "gemini-3.8-flash", "input_tokens": 20378, "output_tokens": 4567, "cache_read": 13210, "cache_write": 0}
 {"tag": "case_01", "model": "gemini-3.8-flash", "input_tokens": 25398, "output_tokens": 89, "cache_read": 20415, "cache_write": 0}
 {"tag": "case_01", "model": "gemini-3.8-flash", "input_tokens": 29626, "output_tokens": 3762, "cache_read": 25422, "cache_write": 0}
+{"tag": "case_01", "model": "gemini-3.8-flash", "input_tokens": 34938, "output_tokens": 2595, "cache_read": 29655, "cache_write": 0}
+{"tag": "case_01", "model": "gemini-3.8-flash", "input_tokens": 38214, "output_tokens": 74, "cache_read": 34950, "cache_write": 0}
