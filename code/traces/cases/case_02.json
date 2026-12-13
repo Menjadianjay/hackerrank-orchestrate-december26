@@ -1,0 +1,108 @@
+{
+ "case_id": "case_02",
+ "slim_level": 3,
+ "est_prompt_tokens": 4790,
+ "steps": [
+  {
+   "tool": "get_case_bundle",
+   "args": {
+    "case_id": "case_02"
+   },
+   "result_preview": "Plan case_id=case_02. Call submit_plan once.\nBUNDLE:\n{\"as_of\":\"2026-01-17\",\"request\":{\"case_id\":\"case_02\",\"campaign_id\":\"campaign_01\",\"question\":\"An IKEA reviewer copied the 30 Chicago kit requests into the approval sheet. Find the delivery those requests came from and check whether that audience can be booked. Put together the New York and Chicago allocation with the $171 on hand and show why the city name alone gives the wrong answer. Count each eligible wall-anchoring kit request once, after fulfillment confirms it.\",\"as_of\":\"2026-01-17\",\"decision_deadline\":\"2026-01-20\",\"budget_usd\":\"171.0\""
+  }
+ ],
+ "verification": [
+  {
+   "attempt": 1,
+   "errors": [],
+   "plan_preview": "{\"allocations\": [{\"ad_variant_id\": \"ad_05\", \"allocation_usd\": 77, \"scope\": {\"scope_id\": \"scope_54\"}}, {\"ad_variant_id\": \"ad_04\", \"allocation_usd\": 77, \"scope\": {\"scope_id\": \"scope_40\"}}], \"comparisons\": [], \"creative_recommendations\": [], \"decision_metrics\": [{\"ad_variant_id\": \"ad_05\", \"primary\": {\"name\": \"cost_per_outcome\", \"status\": \"projected\", \"unit\": \"USD\", \"value\": 2.75}, \"scope\": {\"scope_id\": \"scope_54\"}, \"secondary\": {\"limit\": 8, \"meets_limit\": true, \"name\": \"kit_request_rejection_rate\", \"operator\": \"<=\", \"status\": \"confirmed\", \"unit\": \"percent\", \"value\": 5}}, {\"ad_variant_id\": \"ad_04\", \"primary\": {\"name\": \"cost_per_outcome\", \"status\": \"projected\", \"unit\": \"USD\", \"value\": 3.95}, \"scope\": {\"scope_id\": \"scope_40\"}, \"secondary\": {\"limit\": 8, \"meets_limit\": true, \"name\": \"kit_request_rejection_rate\", \"operator\": \"<=\", \"status\": \"confirmed\", \"unit\": \"percent\", \"value\": 5}}], \"evidence_refs\": [{\"detail\": \"ad_05 cost per outcome 2.74, sec rate 5%\", \"source_id\": \"delivery_06\"}, {\"detail\": \"ad_04 cost per outcome 3.95, sec rate 5%\", \"source_id\": \"delivery_16\"}, {\"detail\": \"eligible, max spend 77\", \"source_id\": \"scope_54\"}, {\"detail\": \"eligible, max spend 77\", \"source_id\": \"scope_40\"}], \"rationale\": \"Fund NY with ad_05 up to its 77\\u202fUSD cap because it has the lowest confirmed cost per outcome (2.75\\u202fUSD) and meets the 8% rejection limit. Fund Chicago with ad_04 to its 77\\u202fUSD cap as it is the next best confirmed ad (3.95\\u202fUSD per outcome) and also meets the limit. Remaining $17 stays unallocated due to no additional eligible deliveries. No tests are proposed.\", \"unallocated_budget_usd\": 17}"
+  }
+ ],
+ "verified": true,
+ "plan": {
+  "allocations": [
+   {
+    "ad_variant_id": "ad_05",
+    "allocation_usd": 77,
+    "scope": {
+     "scope_id": "scope_54"
+    }
+   },
+   {
+    "ad_variant_id": "ad_04",
+    "allocation_usd": 77,
+    "scope": {
+     "scope_id": "scope_40"
+    }
+   }
+  ],
+  "comparisons": [],
+  "creative_recommendations": [],
+  "decision_metrics": [
+   {
+    "ad_variant_id": "ad_05",
+    "primary": {
+     "name": "cost_per_outcome",
+     "status": "projected",
+     "unit": "USD",
+     "value": 2.75
+    },
+    "scope": {
+     "scope_id": "scope_54"
+    },
+    "secondary": {
+     "limit": 8,
+     "meets_limit": true,
+     "name": "kit_request_rejection_rate",
+     "operator": "<=",
+     "status": "confirmed",
+     "unit": "percent",
+     "value": 5
+    }
+   },
+   {
+    "ad_variant_id": "ad_04",
+    "primary": {
+     "name": "cost_per_outcome",
+     "status": "projected",
+     "unit": "USD",
+     "value": 3.95
+    },
+    "scope": {
+     "scope_id": "scope_40"
+    },
+    "secondary": {
+     "limit": 8,
+     "meets_limit": true,
+     "name": "kit_request_rejection_rate",
+     "operator": "<=",
+     "status": "confirmed",
+     "unit": "percent",
+     "value": 5
+    }
+   }
+  ],
+  "evidence_refs": [
+   {
+    "detail": "ad_05 cost per outcome 2.74, sec rate 5%",
+    "source_id": "delivery_06"
+   },
+   {
+    "detail": "ad_04 cost per outcome 3.95, sec rate 5%",
+    "source_id": "delivery_16"
+   },
+   {
+    "detail": "eligible, max spend 77",
+    "source_id": "scope_54"
+   },
+   {
+    "detail": "eligible, max spend 77",
+    "source_id": "scope_40"
+   }
+  ],
+  "rationale": "Fund NY with ad_05 up to its 77\u202fUSD cap because it has the lowest confirmed cost per outcome (2.75\u202fUSD) and meets the 8% rejection limit. Fund Chicago with ad_04 to its 77\u202fUSD cap as it is the next best confirmed ad (3.95\u202fUSD per outcome) and also meets the limit. Remaining $17 stays unallocated due to no additional eligible deliveries. No tests are proposed.",
+  "unallocated_budget_usd": 17
+ },
+ "seen_text_len": 14078,
+ "seen_text": "{\"case_id\": \"case_02\", \"campaign_id\": \"campaign_01\", \"question\": \"An IKEA reviewer copied the 30 Chicago kit requests into the approval sheet. Find the delivery those requests came from and check whether that audience can be booked. Put together the New York and Chicago allocation with the $171 on hand and show why the city name alone gives the wrong answer. Count each eligible wall-anchoring kit request once, after fulfillment confirms it.\", \"as_of\": \"2026-01-17\", \"decision_deadline\": \"2026-01-20\", \"budget_usd\": \"171.0\", \"objective\": \"cost_per_outcome\", \"success_event\": \"confirmed_eligible_kit_request\", \"outcome_value_usd\": \"\", \"incentive_cost_usd\": \"\", \"secondary_metric\": \"kit_request_rejection_rate\", \"secondary_operator\": \"<=\", \"secondary_limit_pct\": \"8\"}\nPlan case_id=case_02. Call submit_plan once.\nBUNDLE:\n{\"as_of\":\"2026-01-17\",\"request\":{\"case_id\":\"case_02\",\"campaign_id\":\"campaign_01\",\"question\":\"An IKEA reviewer copied the 30 Chicago kit requests into the approval sheet. Find the delivery those requests came from and check whether that audience can be booked. Put together the New York and Chicago allocation with the $171 on hand and show why the city name alone gives the wrong answer. Count each eligible wall-anchoring kit request once, after fulfillment confirms it.\",\"as_of\":\"2026-01-17\",\"decision_deadline\":\"2026-01-20\",\"budget_usd\":\"171.0\",\"objective\":\"cost_per_outcome\",\"success_event\":\"confirmed_eligible_kit_request\",\"outcome_value_usd\":\"\",\"incentive_cost_usd\":\"\",\"secondary_metric\":\"kit_request_rejection_rate\",\"secondary_operator\":\"<=\",\"secondary_limit_pct\":\"8\"},\"brief\":\"# IKEA \\u00b7 Get the free wall-anchoring kit\\n\\n- **Campaign ID** `campaign_01`\\n\\n## What the campaign is about\\n\\nEncourage adults in New York City and Chicago who own an eligible IKEA chest of drawers or dresser to request a free wall-anchoring kit for missing or replacement hardware.\\n\\n## Success criteria\\n\\n- **Primary metric** Cost per unique, eligible, confirmed kit request.\\n- **Qualifying outcome** The exercise\\u2019s fulfillment log confirms an eligible kit request. Count each request once.\\n\\n## Budget\\n\\n- **Total budget** USD 600.\\n- **Testing allowance** Up to USD 300 of the total.\\n- **Decision deadline...\",\"scopes\":{\"cols\":[\"scope_id\",\"case_id\",\"country\",\"region\",\"audience\",\"platform\",\"channel\",\"device\",\"os\",\"language\",\"age_band\",\"eligible\",\"max_spend_usd\"],\"rows\":[[\"scope_35\",\"case_02\",\"US\",\"Chicago\",\"eligible dresser owners\",\"Facebook\",\"facebook_feed\",\"mobile\",\"Android\",\"en-US\",\"18\\u201324\",0,null],[\"scope_40\",\"case_02\",\"US\",\"Chicago\",\"eligible dresser owners\",\"Facebook\",\"facebook_feed\",\"mobile\",\"Android\",\"en-US\",\"18+\",1,77.0],[\"scope_54\",\"case_02\",\"US\",\"New York City\",\"eligible dresser owners\",\"Facebook\",\"facebook_feed\",\"mobile\",\"iOS\",\"en-US\",\"18+\",1,77.0],[\"scope_64\",\"case_02\",\"SE\",\"Stockholm\",\"apartment residents researching furniture installa...\",\"Facebook\",\"facebook_feed\",\"mobile\",\"iOS\",\"sv-SE\",\"25\\u201344\",0,null]]},\"deliveries\":{\"cols\":[\"delivery_id\",\"scope_id\",\"delivery_date\",\"impressions\",\"clicks\",\"interactions\",\"video_starts\",\"spend_usd\",\"ad_id\"],\"rows\":[[\"delivery_05\",\"scope_54\",\"2026-01-06\",6611,108,114,null,68.0,\"ad_02\"],[\"delivery_06\",\"scope_54\",\"2026-01-06\",5020,129,160,null,52.0,\"ad_05\"],[\"delivery_07\",\"scope_54\",\"2026-01-06\",5987,95,109,null,82.0,\"ad_04\"],[\"delivery_08\",\"scope_54\",\"2026-01-04\",8339,131,137,null,65.0,\"ad_03\"],[\"delivery_09\",\"scope_54\",\"2026-01-06\",8754,118,125,null,79.0,\"ad_01\"],[\"delivery_10\",\"scope_64\",\"2026-01-06\",3945,179,194,null,70.0,\"ad_01\"],[\"delivery_11\",\"scope_64\",\"2026-01-06\",7064,171,179,null,57.0,\"ad_05\"],[\"delivery_12\",\"scope_64\",\"2026-01-04\",7701,149,173,null,53.0,\"ad_02\"],[\"delivery_13\",\"scope_64\",\"2026-01-04\",5073,146,158,null,60.0,\"ad_04\"],[\"delivery_14\",\"scope_64\",\"2026-01-06\",9095,141,167,null,50.0,\"ad_03\"],[\"delivery_15\",\"scope_40\",\"2026-01-06\",8619,143,155,null,72.0,\"ad_05\"],[\"delivery_16\",\"scope_40\",\"2026-01-06\",8601,98,112,null,75.0,\"ad_04\"],[\"delivery_17\",\"scope_40\",\"2026-01-05\",4254,133,146,null,82.0,\"ad_02\"],[\"delivery_18\",\"scope_40\",\"2026-01-04\",7340,100,114,null,62.0,\"ad_01\"],[\"delivery_19\",\"scope_40\",\"2026-01-04\",9217,137,161,null,58.0,\"ad_03\"],[\"delivery_20\",\"scope_35\",\"2026-01-05\",3964,106,120,null,63.0,\"ad_03\"],[\"delivery_21\",\"scope_35\",\"2026-01-06\",5361,133,156,null,75.0,\"ad_02\"],[\"delivery_22\",\"scope_35\",\"2026-01-05\",6247,133,145,null,68.0,\"ad_05\"],[\"delivery_23\",\"scope_35\",\"2026-01-05\",3827,107,113,null,68.0,\"ad_01\"],[\"delivery_24\",\"scope_35\",\"2026-01-05\",3041,157,175,null,59.0,\"ad_04\"]]},\"delivery_metrics\":{\"cols\":[\"delivery_id\",\"ad_id\",\"scope_id\",\"spend_usd\",\"outcomes\",\"outcome_status\",\"outcome_report\",\"cost_per_outcome\",\"sec_metric\",\"sec_num\",\"sec_den\",\"sec_rate_pct\",\"sec_status\",\"sec_report\"],\"rows\":[[\"delivery_05\",\"ad_02\",\"scope_54\",68.0,21,\"confirmed\",\"outcome-report_10\",3.24,\"kit_request_rejection_rate\",5,26,19.23,\"confirmed\",\"secondary-report_06\"],[\"delivery_06\",\"ad_05\",\"scope_54\",52.0,19,\"confirmed\",\"outcome-report_12\",2.74,\"kit_request_rejection_rate\",1,20,5.0,\"confirmed\",\"secondary-report_07\"],[\"delivery_07\",\"ad_04\",\"scope_54\",82.0,16,\"confirmed\",\"outcome-report_14\",5.12,\"kit_request_rejection_rate\",null,17,null,\"pending\",\"secondary-report_08\"],[\"delivery_08\",\"ad_03\",\"scope_54\",65.0,13,\"confirmed\",\"outcome-report_16\",5.0,\"kit_request_rejection_rate\",1,14,7.14,\"confirmed\",\"secondary-report_10\"],[\"delivery_09\",\"ad_01\",\"scope_54\",79.0,8,\"confirmed\",\"outcome-report_18\",9.88,\"kit_request_rejection_rate\",1,9,11.11,\"confirmed\",\"secondary-report_11\"],[\"delivery_10\",\"ad_01\",\"scope_64\",70.0,30,\"confirmed\",\"outcome-report_20\",2.33,\"kit_request_rejection_rate\",7,37,18.92,\"confirmed\",\"secondary-report_12\"],[\"delivery_11\",\"ad_05\",\"scope_64\",57.0,27,\"confirmed\",\"outcome-report_22\",2.11,\"kit_request_rejection_rate\",1,28,3.57,\"confirmed\",\"secondary-report_13\"],[\"delivery_12\",\"ad_02\",\"scope_64\",53.0,26,\"confirmed\",\"outcome-report_24\",2.04,\"kit_request_rejection_rate\",1,27,3.7,\"confirmed\",\"secondary-report_14\"],[\"delivery_13\",\"ad_04\",\"scope_64\",60.0,23,\"confirmed\",\"outcome-report_26\",2.61,\"kit_request_rejection_rate\",1,24,4.17,\"confirmed\",\"secondary-report_15\"],[\"delivery_14\",\"ad_03\",\"scope_64\",50.0,19,\"confirmed\",\"outcome-report_28\",2.63,\"kit_request_rejection_rate\",1,20,5.0,\"confirmed\",\"secondary-report_16\"],[\"delivery_15\",\"ad_05\",\"scope_40\",72.0,20,\"confirmed\",\"outcome-report_30\",3.6,\"kit_request_rejection_rate\",5,25,20.0,\"confirmed\",\"secondary-report_17\"],[\"delivery_16\",\"ad_04\",\"scope_40\",75.0,19,\"confirmed\",\"outcome-report_32\",3.95,\"kit_request_rejection_rate\",1,20,5.0,\"confirmed\",\"secondary-report_18\"],[\"delivery_17\",\"ad_02\",\"scope_40\",82.0,16,\"confirmed\",\"outcome-report_34\",5.12,\"kit_request_rejection_rate\",null,17,null,\"pending\",\"secondary-report_19\"],[\"delivery_18\",\"ad_01\",\"scope_40\",62.0,13,\"confirmed\",\"outcome-report_36\",4.77,\"kit_request_rejection_rate\",1,14,7.14,\"confirmed\",\"secondary-report_21\"],[\"delivery_19\",\"ad_03\",\"scope_40\",58.0,10,\"confirmed\",\"outcome-report_38\",5.8,\"kit_request_rejection_rate\",1,11,9.09,\"confirmed\",\"secondary-report_22\"],[\"delivery_20\",\"ad_03\",\"scope_35\",63.0,30,\"confirmed\",\"outcome-report_40\",2.1,\"kit_request_rejection_rate\",7,37,18.92,\"confirmed\",\"secondary-report_23\"],[\"delivery_21\",\"ad_02\",\"scope_35\",75.0,27,\"confirmed\",\"outcome-report_42\",2.78,\"kit_request_rejection_rate\",1,28,3.57,\"confirmed\",\"secondary-report_24\"],[\"delivery_22\",\"ad_05\",\"scope_35\",68.0,24,\"confirmed\",\"outcome-report_44\",2.83,\"kit_request_rejection_rate\",1,25,4.0,\"confirmed\",\"secondary-report_25\"],[\"delivery_23\",\"ad_01\",\"scope_35\",68.0,21,\"confirmed\",\"outcome-report_46\",3.24,\"kit_request_rejection_rate\",1,22,4.55,\"confirmed\",\"secondary-report_26\"],[\"delivery_24\",\"ad_04\",\"scope_35\",59.0,19,\"confirmed\",\"outcome-report_48\",3.11,\"kit_request_rejection_rate\",1,20,5.0,\"confirmed\",\"secondary-report_27\"]]},\"ad_limits\":{\"cols\":[\"limit_id\",\"scope_id\",\"ad_id\",\"max_spend_usd\",\"remaining_capacity\",\"effective_on\",\"reported_on\",\"reason\"],\"rows\":[]},\"ads\":{\"cols\":[\"ad_id\",\"campaign_id\",\"ad_copy\",\"cta\",\"media_path\",\"ad_source\",\"brand\"],\"rows\":[[\"ad_01\",\"campaign_01\",\"Own an eligible IKEA dresser and need a replacemen...\",\"Learn More\",\"media/ikea/free-kit-family-context-133623183160981...\",\"campaign\",\"IKEA\"],[\"ad_02\",\"campaign_01\",\"Get your free kit Safer homes start here\",\"Learn More\",\"media/ikea/free-kit-family-context-133623183160981...\",\"campaign\",\"IKEA\"],[\"ad_03\",\"campaign_01\",\"Looking after little ones also means keeping them ...\",\"Learn More\",\"media/ikea/wall-anchoring-family-safety-1471885648...\",\"campaign\",\"IKEA\"],[\"ad_04\",\"campaign_01\",\"Looking after little ones also means keeping them ...\",\"Learn More\",\"media/ikea/wall-anchoring-dresser-1642332730796213...\",\"campaign\",\"IKEA\"],[\"ad_05\",\"campaign_01\",\"Anchoring furniture keeps homes safer Make your ho...\",\"Learn More\",\"media/ikea/wall-anchoring-general-959169843241535-...\",\"campaign\",\"IKEA\"],[\"ad_143\",\"campaign_01\",\"Check your dresser model before requesting the fre...\",\"Learn More\",\"media/ikea/free-kit-family-context-133623183160981...\",\"campaign\",\"IKEA\"],[\"ad_144\",\"campaign_01\",\"Check your dresser model before requesting the fre...\",\"See Details\",\"media/ikea/free-kit-family-context-133623183160981...\",\"campaign\",\"IKEA\"],[\"ad_212\",\"campaign_01\",\"Check your dresser model before you request IKEA\\u2019s...\",\"Learn More\",\"media/ikea/wall-anchoring-general-959169843241535-...\",\"campaign\",\"IKEA\"],[\"ad_213\",\"campaign_01\",\"Check your dresser model before you request IKEA\\u2019s...\",\"Learn More\",\"media/ikea/free-kit-family-context-133623183160981...\",\"campaign\",\"IKEA\"]]},\"outcome_reports\":{\"cols\":[\"report_id\",\"delivery_id\",\"event\",\"stage\",\"count\",\"reported_on\",\"settles_on\",\"measurement_definition\"],\"rows\":[[\"outcome-report_10\",\"delivery_05\",\"confirmed_eligible_kit_request\",\"outcome\",21,\"2026-01-09\",null,null],[\"outcome-report_09\",\"delivery_05\",\"kit_request_started\",\"funnel\",39,\"2026-01-09\",null,null],[\"outcome-report_12\",\"delivery_06\",\"confirmed_eligible_kit_request\",\"outcome\",19,\"2026-01-09\",null,null],[\"outcome-report_11\",\"delivery_06\",\"kit_request_started\",\"funnel\",49,\"2026-01-09\",null,null],[\"outcome-report_14\",\"delivery_07\",\"confirmed_eligible_kit_request\",\"outcome\",16,\"2026-01-09\",null,null],[\"outcome-report_13\",\"delivery_07\",\"kit_request_started\",\"funnel\",51,\"2026-01-09\",null,null],[\"outcome-report_16\",\"delivery_08\",\"confirmed_eligible_kit_request\",\"outcome\",13,\"2026-01-07\",null,null],[\"outcome-report_15\",\"delivery_08\",\"kit_request_started\",\"funnel\",47,\"2026-01-07\",null,null],[\"outcome-report_18\",\"delivery_09\",\"confirmed_eligible_kit_request\",\"outcome\",8,\"2026-01-09\",null,null],[\"outcome-report_17\",\"delivery_09\",\"kit_request_started\",\"funnel\",40,\"2026-01-09\",null,null],[\"outcome-report_20\",\"delivery_10\",\"confirmed_eligible_kit_request\",\"outcome\",30,\"2026-01-09\",null,null],[\"outcome-report_19\",\"delivery_10\",\"kit_request_started\",\"funnel\",36,\"2026-01-09\",null,null],[\"outcome-report_22\",\"delivery_11\",\"confirmed_eligible_kit_request\",\"outcome\",27,\"2026-01-09\",null,null],[\"outcome-report_21\",\"delivery_11\",\"kit_request_started\",\"funnel\",37,\"2026-01-09\",null,null],[\"outcome-report_24\",\"delivery_12\",\"confirmed_eligible_kit_request\",\"outcome\",26,\"2026-01-07\",null,null],[\"outcome-report_23\",\"delivery_12\",\"kit_request_started\",\"funnel\",33,\"2026-01-07\",null,null],[\"outcome-report_26\",\"delivery_13\",\"confirmed_eligible_kit_request\",\"outcome\",23,\"2026-01-07\",null,null],[\"outcome-report_25\",\"delivery_13\",\"kit_request_started\",\"funnel\",53,\"2026-01-07\",null,null],[\"outcome-report_28\",\"delivery_14\",\"confirmed_eligible_kit_request\",\"outcome\",19,\"2026-01-09\",null,null],[\"outcome-report_27\",\"delivery_14\",\"kit_request_started\",\"funnel\",46,\"2026-01-09\",null,null],[\"outcome-report_30\",\"delivery_15\",\"confirmed_eligible_kit_request\",\"outcome\",20,\"2026-01-09\",null,null],[\"outcome-report_29\",\"delivery_15\",\"kit_request_started\",\"funnel\",41,\"2026-01-09\",null,null],[\"outcome-report_32\",\"delivery_16\",\"confirmed_eligible_kit_request\",\"outcome\",19,\"2026-01-09\",null,null],[\"outcome-report_31\",\"delivery_16\",\"kit_request_started\",\"funnel\",39,\"2026-01-09\",null,null],[\"outcome-report_34\",\"delivery_17\",\"confirmed_eligible_kit_request\",\"outcome\",16,\"2026-01-08\",null,null],[\"outcome-report_33\",\"delivery_17\",\"kit_request_started\",\"funnel\",45,\"2026-01-08\",null,null],[\"outcome-report_36\",\"delivery_18\",\"confirmed_eligible_kit_request\",\"outcome\",13,\"2026-01-07\",null,null],[\"outcome-report_35\",\"delivery_18\",\"kit_request_started\",\"funnel\",30,\"2026-01-07\",null,null],[\"outcome-report_38\",\"delivery_19\",\"confirmed_eligible_kit_request\",\"outcome\",10,\"2026-01-07\",null,null],[\"outcome-report_37\",\"delivery_19\",\"kit_request_started\",\"funnel\",35,\"2026-01-07\",null,null],[\"outcome-report_40\",\"delivery_20\",\"confirmed_eligible_kit_request\",\"outcome\",30,\"2026-01-08\",null,null],[\"outcome-report_39\",\"delivery_20\",\"kit_request_started\",\"funnel\",36,\"2026-01-08\",null,null],[\"outcome-report_42\",\"delivery_21\",\"confirmed_eligible_kit_request\",\"outcome\",27,\"2026-01-09\",null,null],[\"outcome-report_41\",\"delivery_21\",\"kit_request_started\",\"funnel\",33,\"2026-01-09\",null,null],[\"outcome-report_44\",\"delivery_22\",\"confirmed_eligible_kit_request\",\"outcome\",24,\"2026-01-08\",null,null],[\"outcome-report_43\",\"delivery_22\",\"kit_request_started\",\"funnel\",30,\"2026-01-08\",null,null],[\"outcome-report_46\",\"delivery_23\",\"confirmed_eligible_kit_request\",\"outcome\",21,\"2026-01-08\",null,null],[\"outcome-report_45\",\"delivery_23\",\"kit_request_started\",\"funnel\",51,\"2026-01-08\",null,null],[\"outcome-report_48\",\"delivery_24\",\"confirmed_eligible_kit_request\",\"outcome\",19,\"2026-01-08\",null,null],[\"outcome-report_47\",\"delivery_24\",\"kit_request_started\",\"funnel\",36,\"2026-01-08\",null,null]]},\"ab_tests\":{\"cols\":[\"comparison_id\",\"arm_id\",\"delivery_id\",\"assignment_method\",\"changed_element\",\"held_fixed\",\"reported_on\"],\"rows\":[]},\"video_segments\":{\"cols\":[\"segment_report_id\",\"delivery_id\",\"segment_start_ms\",\"segment_end_ms\",\"playbacks_at_start\",\"playbacks_at_end\",\"cta_clicks\",\"reported_on\"],\"rows\":[]},\"rows_excluded_as_reported_after_as_of\":{\"outcome_reports\":0,\"secondary_reports\":2,\"ab_tests\":0,\"video_segments\":0}}"
+}

@@ -1,10 +1,10 @@
 """One-shot planner for small token budgets. The (slimmed) case bundle goes in one prompt and the model
 must answer by calling submit_plan. A rejected plan triggers a STATELESS retry: same prompt + the error
-list, never the rejected plan, so every request stays the same size (under the provider's cap)."""
+list + the previous allocations, never the rejected plan, so every request stays the same size."""
 import json
 import os
 
-from . import config, dbcheck, llm, tools, verify
+from . import config, dbcheck, llm, metrics, tools, verify
 from .prompts_compact import SUBMIT_TOOL, SYSTEM_COMPACT
 
 MAX_ATTEMPTS = 3
@@ -46,6 +46,8 @@ def build_user(case_id, req):
         raw = json.loads(text)
     except json.JSONDecodeError:  # bundle was truncated upstream
         return f"Plan case_id={case_id}.\nBUNDLE (truncated):\n{text[:20000]}", 9
+    raw = metrics.add_delivery_metrics(raw, req)
+    raw.pop("secondary_reports", None)  # delivery_metrics already carries every secondary number and report id
     q = (req.get("question") or "").lower()
     keep_peer = any(w in q for w in PEER_WORDS)
     base = _est(SYSTEM_COMPACT) + _est(json.dumps(SUBMIT_TOOL))
@@ -75,10 +77,23 @@ def _normalize(args):
         if isinstance(m.get("secondary"), dict):
             m["secondary"].setdefault("meets_limit", None)
     for c in args.get("comparisons") or []:
-        if isinstance(c, dict):
-            for k in ("arms", "varied", "held_fixed"):
-                if isinstance(c.get(k), str):
-                    c[k] = [c[k]]
+        if not isinstance(c, dict):
+            continue
+        for k in ("arms", "varied", "held_fixed"):
+            if isinstance(c.get(k), str):
+                c[k] = [c[k]]
+        c.setdefault("comparison_id", None)
+        for k in ("finding", "decision_rule"):
+            if k in c and c[k] is None:
+                c.pop(k)
+            elif isinstance(c.get(k), dict):
+                c[k] = "; ".join(f"{kk}: {vv}" for kk, vv in c[k].items())
+            elif isinstance(c.get(k), list):
+                c[k] = "; ".join(map(str, c[k]))
+    for r in args.get("creative_recommendations") or []:
+        if isinstance(r, dict):
+            r.setdefault("ad_variant_id", None)
+
 
 def plan_case(case_id):
     req = tools.load_request(case_id)
@@ -93,14 +108,15 @@ def plan_case(case_id):
     for attempt in range(1, MAX_ATTEMPTS + 1):
         content = user
         if errs:
-            content = (user + f"\n\nYour previous allocations were {prev}. Keep them unless an error below says they are invalid."
-                       "\nYour previous submission was REJECTED. Fix these and call submit_plan again with the complete corrected plan:\n- "
-                       + "\n- ".join(e[:200] for e in errs[:8]))
+            prev_txt = f"Your previous allocations were {prev}. Keep them unless an error below says they are invalid.\n" if prev else ""
+            content = (user + "\n\n" + prev_txt + "Your previous submission was REJECTED. Fix these and call "
+                       "submit_plan again with the complete corrected plan:\n- " + "\n- ".join(e[:300] for e in errs[:8]))
         messages = [{"role": "system", "content": SYSTEM_COMPACT}, {"role": "user", "content": content}]
         try:
             resp = llm.generate(messages, [SUBMIT_TOOL], tag=case_id)
         except llm.ToolCallFailed as e:
-            errs = [f"your last reply never produced a valid submit_plan call: {str(e)[:350]}. Fix exactly what this says and call submit_plan again with a compact plan."]
+            errs = [f"your last reply never produced a valid submit_plan call: {str(e)[:350]}. "
+                    "Fix exactly what this says and call submit_plan again with a compact plan."]
             trace["verification"].append({"attempt": attempt, "errors": errs, "raw": str(e)[:900]})
             continue
         calls = resp.choices[0].message.tool_calls or []
