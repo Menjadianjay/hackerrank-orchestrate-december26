@@ -88,8 +88,7 @@ def verify(plan, req, seen_text):
         if key in funded and sec.get("meets_limit") is False:
             errs.append(f"funded placement {key} fails the secondary limit")
     for k in funded - judged:
-        errs.append(f"funded placement {k} has no decision_metrics entry")
-
+        errs.append('funded placement %s in %s has no decision_metrics entry: add an object with "ad_variant_id": "%s", "scope": {"scope_id": "%s"}, "primary": {...}, "secondary": {...}' % (k[0], k[1], k[0], k[1]))
     for c in plan["comparisons"]:
         if c.get("status") not in ("analyzed", "proposed"):
             errs.append("comparison status must be analyzed or proposed")

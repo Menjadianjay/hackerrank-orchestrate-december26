@@ -1,4 +1,6 @@
-"""Deterministic DB-backed checks: eligibility, caps, campaign match, evidence cutoff."""
+"""Deterministic DB-backed checks: eligibility, caps, campaign match, evidence cutoff, completeness."""
+import re
+
 from . import tools
 
 ID_COLS = [("ab_tests", "comparison_id"), ("outcome_reports", "report_id"),
@@ -74,4 +76,67 @@ def check(plan, req):
             bad = [a for a in c.get("arms", []) if a not in rec]
             if rec and bad:
                 errs.append(f"comparison {c['comparison_id']}: arms must be the recorded arm ids {sorted(rec)}, got {bad}")
+    errs += _coverage_errors(plan, req, scopes, per_scope, as_of)
+    return errs
+
+
+
+ASKS_COMPARISON = re.compile(r"compar|a/b|ab[- ]test", re.I)
+ASKS_PROPOSED_TEST = re.compile(r"propos\w*[^.?!]{0,60}\btest|what (we |to |should )?(we )?test|next test|follow-up test|test next|design a test|test to run", re.I)
+
+
+def _coverage_errors(plan, req, scopes, per_scope, as_of):
+    """Completeness checks: asked-for comparisons must be present, and unspent budget must be justified
+    by a real block (cap, failed limit, pending) rather than unused headroom on a passing ad."""
+    errs = []
+    q = str(req.get("question") or "")
+    comps = plan.get("comparisons", [])
+    sids = list(scopes)
+    if sids and ASKS_COMPARISON.search(q) and not any(c.get("status") == "analyzed" for c in comps):
+        marks = ",".join("?" * len(sids))
+        dids = [r[0] for r in _rows("delivery_report", f"select delivery_id from delivery_report where scope_id in ({marks}) "
+                                                        f"and substr(delivery_date,1,10)<=?", (*sids, as_of))]
+        n = []
+        if dids:
+            dm = ",".join("?" * len(dids))
+            n = _rows("ab_tests", f"select count(*) from ab_tests where delivery_id in ({dm}) "
+                                  f"and substr(reported_on,1,10)<=?", (*dids, as_of))
+        if n and n[0][0]:
+            errs.append("the request refers to a completed comparison and one exists in the bundle: add an 'analyzed' "
+                        "comparison (recorded comparison_id and arm ids, finding for both arms)")
+    if ASKS_PROPOSED_TEST.search(q) and not any(c.get("status") == "proposed" for c in comps):
+        errs.append("the request asks what to test next: add a 'proposed' comparison (arms, one varied element, "
+                    "held_fixed, decision_rule)")
+    if req.get("outcome_value_usd") or req.get("incentive_cost_usd"):
+        return errs  # value/incentive objectives can justify leaving money unspent; skip the headroom check
+    un = plan.get("unallocated_budget_usd")
+    if not isinstance(un, (int, float)) or un <= 1:
+        return errs
+    alloc = {}
+    for a in plan.get("allocations", []):
+        k = (a.get("ad_variant_id"), (a.get("scope") or {}).get("scope_id"))
+        alloc[k] = alloc.get(k, 0) + (_num(a.get("allocation_usd")) or 0)
+    for m in plan.get("decision_metrics", []):
+        pri, sec = m.get("primary") or {}, m.get("secondary") or {}
+        ad, sid = m.get("ad_variant_id"), (m.get("scope") or {}).get("scope_id")
+        if sid not in scopes or pri.get("status") != "confirmed" or sec.get("meets_limit") is not True:
+            continue
+        if scopes[sid][0] is not None and str(scopes[sid][0]).strip().lower() in NO:
+            continue
+        lim = _rows("ad_limits",
+                    "select max_spend_usd from ad_limits where scope_id=? and ad_id=? "
+                    "and (effective_on is null or substr(effective_on,1,10)<=?) "
+                    "and (reported_on is null or substr(reported_on,1,10)<=?) "
+                    "order by effective_on desc limit 1", (sid, ad, as_of, as_of))
+        ad_cap = _num(lim[0][0]) if lim else None
+        scope_cap = scopes[sid][1]
+        room = [un]
+        if scope_cap is not None:
+            room.append(scope_cap - per_scope.get(sid, 0))
+        if ad_cap is not None:
+            room.append(ad_cap - alloc.get((ad, sid), 0))
+        head = min(room)
+        if head > 1:
+            errs.append(f"{ad} in {sid} passes both metrics and can take ${head:.0f} more under its caps, yet "
+                        f"${un:.0f} is unallocated: fund it up to its cap, or put the blocking reason in the rationale")
     return errs

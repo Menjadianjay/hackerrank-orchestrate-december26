@@ -1,75 +1,125 @@
-"""Tool-using planning loop for one case (Gemini function calling). Returns (plan, trace)."""
+"""One-shot planner for small token budgets. The (slimmed) case bundle goes in one prompt and the model
+must answer by calling submit_plan. A rejected plan triggers a STATELESS retry: same prompt + the error
+list, never the rejected plan, so every request stays the same size (under the provider's cap)."""
 import json
-from typing import cast
-from google.genai import types
-from .prompts import SUBMIT_TOOL, SYSTEM
+import os
+
 from . import config, dbcheck, llm, tools, verify
+from .prompts_compact import SUBMIT_TOOL, SYSTEM_COMPACT
 
-def _text(t):
-    return types.Part.from_text(text=t)
+MAX_ATTEMPTS = 3
+PROMPT_BUDGET = int(os.environ.get("PROMPT_TOKEN_BUDGET", "5200"))  # est. tokens (chars/4), conservative
+PEER_WORDS = ("peer", "similar compan", "competitor", "benchmark", "comparable")
 
+
+def _est(s):
+    return len(s) // 4
+
+
+def _clip(v, n):
+    return v[:n] + "..." if isinstance(v, str) and len(v) > n else v
+
+
+def _slim(raw, level, keep_peer):
+    cap = [160, 110, 70, 50][level]
+    out = {}
+    for k, v in raw.items():
+        if k == "peer" and not keep_peer:
+            continue
+        if k == "brief":
+            out[k] = _clip(v, 1500 if level < 2 else 600)
+        elif k == "request":
+            out[k] = v
+        elif isinstance(v, dict) and "rows" in v:
+            out[k] = {"cols": v["cols"], "rows": [[_clip(c, cap) for c in r] for r in v["rows"]]}
+        elif isinstance(v, dict):  # peer: dict of tables
+            out[k] = {kk: ({"cols": t["cols"], "rows": [[_clip(c, cap) for c in r] for r in t["rows"]][:8]}
+                           if isinstance(t, dict) and "rows" in t else t) for kk, t in v.items()}
+        else:
+            out[k] = v
+    return out
+
+
+def build_user(case_id, req):
+    text = tools.get_case_bundle(case_id)
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError:  # bundle was truncated upstream
+        return f"Plan case_id={case_id}.\nBUNDLE (truncated):\n{text[:20000]}", 9
+    q = (req.get("question") or "").lower()
+    keep_peer = any(w in q for w in PEER_WORDS)
+    base = _est(SYSTEM_COMPACT) + _est(json.dumps(SUBMIT_TOOL))
+    level, body = 0, ""
+    for level in range(4):
+        body = json.dumps(_slim(raw, level, keep_peer), separators=(",", ":"), default=str)
+        if base + _est(body) <= PROMPT_BUDGET:
+            break
+    return f"Plan case_id={case_id}. Call submit_plan once.\nBUNDLE:\n{body}", level
+
+
+def _normalize(args):
+    for m in args.get("decision_metrics") or []:
+        if not isinstance(m, dict):
+            continue
+        for blk in ("primary", "secondary"):
+            b = m.get(blk)
+            if isinstance(b, dict):
+                b.setdefault("value", None)
+                if isinstance(b["value"], float):
+                    b["value"] = round(b["value"], 2)
+                u = str(b.get("unit", "")).strip().lower()
+                if u in ("%", "pct", "percentage", "percent"):
+                    b["unit"] = "percent"
+                elif u in ("usd", "$", "usd/outcome", "dollars"):
+                    b["unit"] = "USD"
+        if isinstance(m.get("secondary"), dict):
+            m["secondary"].setdefault("meets_limit", None)
+    for c in args.get("comparisons") or []:
+        if isinstance(c, dict):
+            for k in ("arms", "varied", "held_fixed"):
+                if isinstance(c.get(k), str):
+                    c[k] = [c[k]]
 
 def plan_case(case_id):
     req = tools.load_request(case_id)
     if req is None:
         raise ValueError(f"unknown case {case_id}")
-    all_tools = tools.TOOL_DEFS + [SUBMIT_TOOL]
-    contents = [types.Content(role="user", parts=[_text(f"Plan case_id={case_id}. Request row:\n{json.dumps(req)}")])]
-    seen = json.dumps(req)  # everything retrieved: used for grounding checks
-    trace = {"case_id": case_id, "steps": [], "verification": []}
-    plan, attempts = None, 0
-
-    for _ in range(config.MAX_TURNS):
-        resp = llm.generate(contents, SYSTEM, all_tools, tag=case_id)
-        if not resp.candidates or not resp.candidates[0].content:
-            contents.append(types.Content(role="user", parts=[_text("Empty reply. Use tools, then call submit_plan.")]))
+    user, level = build_user(case_id, req)
+    seen = json.dumps(req) + "\n" + user
+    trace = {"case_id": case_id, "slim_level": level, "est_prompt_tokens": _est(SYSTEM_COMPACT) + _est(user),
+             "steps": [{"tool": "get_case_bundle", "args": {"case_id": case_id}, "result_preview": user[:600]}],
+             "verification": []}
+    plan, errs, prev = None, [], ""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        content = user
+        if errs:
+            content = (user + f"\n\nYour previous allocations were {prev}. Keep them unless an error below says they are invalid."
+                       "\nYour previous submission was REJECTED. Fix these and call submit_plan again with the complete corrected plan:\n- "
+                       + "\n- ".join(e[:200] for e in errs[:8]))
+        messages = [{"role": "system", "content": SYSTEM_COMPACT}, {"role": "user", "content": content}]
+        try:
+            resp = llm.generate(messages, [SUBMIT_TOOL], tag=case_id)
+        except llm.ToolCallFailed as e:
+            errs = [f"your last reply never produced a valid submit_plan call: {str(e)[:350]}. Fix exactly what this says and call submit_plan again with a compact plan."]
+            trace["verification"].append({"attempt": attempt, "errors": errs, "raw": str(e)[:900]})
             continue
-        contents.append(resp.candidates[0].content)  # keep as-is (preserves thought signatures)
-        calls = resp.function_calls or []
+        calls = resp.choices[0].message.tool_calls or []
         if not calls:
-            contents.append(types.Content(role="user", parts=[_text("Use tools, then call submit_plan.")]))
+            errs = ["you did not call submit_plan"]
+            trace["verification"].append({"attempt": attempt, "errors": errs})
             continue
-        parts, images, done = [], [], False
-        for c in calls:
-            name = c.name or ""
-            args = json.loads(json.dumps(dict(c.args or {}), default=list))
-            for m in args.get("decision_metrics") or []:
-                if not isinstance(m, dict):
-                    continue
-                for blk in ("primary", "secondary"):
-                    if isinstance(m.get(blk), dict):
-                        m[blk].setdefault("value", None)
-                        if isinstance(m[blk]["value"], float):
-                            m[blk]["value"] = round(m[blk]["value"], 2)
-            if name == "submit_plan":
-                attempts += 1
-                errs = verify.verify(args, req, seen) + dbcheck.check(args, req)
-                trace["verification"].append({"attempt": attempts, "errors": errs})
-                if not errs:
-                    plan, done, out = args, True, {"result": "accepted"}
-                elif attempts >= config.MAX_SUBMIT_ATTEMPTS:
-                    plan, done, out = None, True, {"error": "rejected; giving up"}
-                else:
-                    out = {"error": "Fix these and resubmit: " + "; ".join(errs)}
-                parts.append(types.Part.from_function_response(name=name, response=out))
-                continue
-            try:
-                content, text = tools.dispatch(name, args)
-            except Exception as e:
-                content, text = f"tool error: {e}", ""
-            seen += "\n" + text
-            trace["steps"].append({"tool": name, "args": args, "result_preview": str(text)[:600]})
-            if isinstance(content, list):  # media blocks
-                note = []
-                for b in content:
-                    if b["type"] == "text":
-                        note.append(b["text"])
-                    else:
-                        images.append(types.Part.from_bytes(data=cast(bytes, b["data"]), mime_type=str(b["mime"])))
-                content = " ".join(note) or "image(s) attached next"
-            parts.append(types.Part.from_function_response(name=name, response={"result": content}))
-        contents.append(types.Content(role="user", parts=parts + images))
-        if done:
+        try:
+            args = json.loads(calls[0].function.arguments or "{}")
+        except json.JSONDecodeError:
+            errs = ["submit_plan arguments were not valid JSON (plan too long? shorten detail strings)"]
+            trace["verification"].append({"attempt": attempt, "errors": errs})
+            continue
+        _normalize(args)
+        prev = json.dumps(args.get("allocations", []))[:600]
+        errs = verify.verify(args, req, seen) + dbcheck.check(args, req)
+        trace["verification"].append({"attempt": attempt, "errors": errs, "plan_preview": json.dumps(args)[:2500]})
+        if not errs:
+            plan = args
             break
 
     trace["verified"] = plan is not None

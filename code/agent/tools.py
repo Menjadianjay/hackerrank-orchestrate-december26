@@ -139,8 +139,13 @@ def _clip(v, n=600):
     return v[:n] + "..." if isinstance(v, str) and len(v) > n else v
 
 
+CAPS = {"assignment_method": 60, "measurement_definition": 200, "held_fixed": 200,
+        "changed_element": 300, "ad_copy": 300}
+
+
 def _tbl(cols, rows):
-    return {"cols": cols, "rows": [[_clip(v) for v in r] for r in rows]}
+    caps = [CAPS.get(c, 120) for c in cols]
+    return {"cols": cols, "rows": [[_clip(v, n) for v, n in zip(r, caps)] for r in rows]}
 
 
 def get_case_bundle(case_id):
@@ -150,7 +155,7 @@ def get_case_bundle(case_id):
         return f"no such case_id {case_id}"
     as_of = (req.get("as_of") or "")[:10]
     camp = req.get("campaign_id") or ""
-    out = {"as_of": as_of, "request": req, "brief": get_brief(camp)[:6000]}
+    out = {"as_of": as_of, "request": req, "brief": get_brief(camp)[:2500]}
 
     c, scopes = _q("case_scopes", "select * from case_scopes where case_id=?", (case_id,))
     out["scopes"] = _tbl(c, scopes)
